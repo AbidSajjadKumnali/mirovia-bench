@@ -1,0 +1,41 @@
+# Paper 1 (IEEE CONECCT 2027): energy, latency and quality of MRI reconstruction.
+# Every number here is a choice that goes in the paper's methods section.
+
+run_name: paper1
+seed: 2026
+repeats: 3              # repeats per run for the energy subset (spread of joules)
+energy_subset: 10       # first N slices of each track get `repeats` repeats; the rest get 1
+idle_seconds: 30        # idle power measured once per GPU worker, after the first model loads
+warmup_runs: 1          # un-timed runs per (method, precision, R) before measuring
+warmup_steps: 5         # diffusion steps used for warm-up runs
+save_recon_slices: 2    # keep reconstructions of the first N slices for figures
+
+tracks:
+  singlecoil:
+    # fastMRI knee single-coil validation, target reconstruction_esc
+    slice_list: data/slices_singlecoil.json
+    accelerations: [[4, 0.08], [8, 0.04]]   # fastMRI standard (R, centre fraction)
+    methods:
+      zero_filled_sc: {}
+      unet_sc:
+        precisions: [fp32, fp16]
+      scoremri_sc:
+        # FP32 at every step count; FP16 at two to measure the precision saving.
+        grid: [[25, fp32], [50, fp32], [100, fp32], [250, fp32], [500, fp32], [1000, fp32],
+               [100, fp16], [1000, fp16]]
+
+  multicoil:
+    # fastMRI knee multi-coil validation (15 coils), target reconstruction_rss
+    slice_list: data/slices_multicoil.json
+    accelerations: [[4, 0.08], [8, 0.04]]
+    methods:
+      zero_filled_mc: {}
+      varnet_mc:
+        precisions: [fp32, fp16]
+      scoremri_mc:
+        # Algorithm 5 costs ~60 network passes per step, so fewer steps and slices.
+        steps: [25, 50, 100]
+        precisions: [fp32]
+        max_slices: 16
+        repeats: 2
+        options: {m_steps: 50, start_lamb: 1.0, end_lamb: 0.2}

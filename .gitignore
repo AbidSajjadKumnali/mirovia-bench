@@ -1,0 +1,14 @@
+# Data and weights never go to GitHub (fastMRI data agreement; large files)
+*.h5
+*.tar.xz
+*.pt
+*.pth
+data/*.json
+weights/
+third_party/
+results/
+# Python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/

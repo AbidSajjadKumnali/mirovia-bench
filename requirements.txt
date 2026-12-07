@@ -1,0 +1,18 @@
+# PyTorch is installed separately by scripts/setup_dgx.sh (CUDA-specific wheel).
+fastmri>=0.3.0
+nvidia-ml-py>=12.535
+h5py>=3.8
+numpy>=1.24
+pandas>=2.0
+scikit-image>=0.21
+matplotlib>=3.7
+pyyaml>=6.0
+tabulate>=0.9
+pytest>=7.4
+# Score-MRI's own dependencies (third_party/score-MRI/requirements.txt), minus
+# tensorflow, which only its training data pipeline uses.
+sigpy>=0.1.25
+ml_collections>=0.1.1
+scipy>=1.10
+tqdm>=4.66
+ninja>=1.11

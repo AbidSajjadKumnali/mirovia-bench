@@ -1,4 +1,4 @@
-# Paper 1 (IEEE CONECCT 2027), single-coil track.
+# Paper 1 (IEEE IDCCSF 2027), single-coil track.
 # Every number here is a choice that goes in the paper's methods section.
 # Diffusion method: DDS (Chung, Lee & Ye, ICLR 2024) with the authors' fastMRI
 # knee model. Score-MRI was planned but its weights were withdrawn by the
@@ -11,6 +11,7 @@ energy_subset: 10       # first N slices get `repeats` repeats; the rest get 1
 idle_seconds: 30        # idle power measured once per GPU worker, after the first model loads
 warmup_runs: 1          # un-timed runs per (method, precision, R) before measuring
 warmup_steps: 5         # diffusion steps used for warm-up runs
+min_region_seconds: 5   # repeat short GPU runs inside one measurement window until it lasts this long
 save_recon_slices: 4    # keep reconstructions of the first N slices for figures
 
 tracks:

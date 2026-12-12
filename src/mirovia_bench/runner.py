@@ -6,9 +6,9 @@ writes one CSV row per measured run. Re-running the same command resumes: jobs
 already written with status "ok" are skipped.
 
 Run directly (one GPU):
-    python -m mirovia_bench.runner --config configs/paper1.yaml --worker 0 --num-workers 1
+    python -m mirovia_bench.runner --config configs/paper1_sc.yaml --worker 0 --num-workers 1
 or through the launcher for all GPUs:
-    python -m mirovia_bench.launch --config configs/paper1.yaml
+    python -m mirovia_bench.launch --config configs/paper1_sc.yaml
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from mirovia_bench.metrics import all_metrics
 
 FIELDS = [
     "job_key", "status", "error", "track", "method", "accel", "center_fraction", "steps",
-    "precision", "fname", "slice_idx", "rep", "seed", "nfe", "seconds", "energy_total_j",
+    "precision", "fname", "slice_idx", "rep", "seed", "nfe", "seconds", "region_iters", "energy_total_j",
     "energy_dynamic_j", "idle_power_w", "mean_power_w", "power_samples", "energy_source",
     "other_procs", "sm_mhz", "mem_mhz", "temp_c", "psnr", "ssim", "nmse", "prep_seconds",
     "gpu_nvml_index", "gpu_name", "worker", "timestamp",
@@ -131,6 +131,13 @@ def run_worker(cfg: dict, worker: int, num_workers: int, out_dir: Path,
     """Run this worker's share of the grid. `meter_factory` and `slice_loader` are injectable for tests."""
     out_dir.mkdir(parents=True, exist_ok=True)
     csv_path = out_dir / f"worker{worker}.csv"
+    if csv_path.exists():
+        with csv_path.open() as f:
+            header = f.readline().strip().split(",")
+        if header != FIELDS:   # written by an older version: keep it aside, start a new file
+            old = csv_path.with_name(f"worker{worker}.old-{int(time.time())}.csv.bak")
+            csv_path.rename(old)
+            print(f"note: {csv_path.name} had an older column layout; moved to {old.name}")
     done = done_keys(csv_path)
     jobs = shard(build_jobs(cfg), worker, num_workers)
     nvml_index = int(os.environ.get("MIROVIA_NVML_INDEX", "-1"))
@@ -194,14 +201,26 @@ def run_worker(cfg: dict, worker: int, num_workers: int, out_dir: Path,
 
                 for rep in reps_todo:
                     seed = cfg["seed"] + 1000 * rep + job.slice_pos
+                    # Short GPU runs are repeated inside one measured window until it lasts
+                    # min_region_seconds (Yang et al., SC'24: NVML power is updated every
+                    # 20 ms with a 10 ms window on Volta); time and energy are per run.
+                    min_s = float(cfg.get("min_region_seconds", 0.0)) if method.uses_gpu else 0.0
+                    iters = 0
                     with this_meter.region() as region:
-                        recon, nfe = method.run(prep, job.steps, job.precision, seed)
+                        t_start = time.perf_counter()
+                        while True:
+                            out = method.run(prep, job.steps, job.precision, seed)
+                            if iters == 0:
+                                recon, nfe = out
+                            iters += 1
+                            if time.perf_counter() - t_start >= min_s:
+                                break
                     m = region.result
                     q = all_metrics(sd.target, recon, sd.maxval)
                     writer.writerow({**base, "status": "ok", "error": "", "rep": rep, "seed": seed,
-                                     "nfe": nfe, "seconds": m.seconds,
-                                     "energy_total_j": m.energy_total_j,
-                                     "energy_dynamic_j": m.energy_dynamic_j,
+                                     "nfe": nfe, "seconds": m.seconds / iters, "region_iters": iters,
+                                     "energy_total_j": m.energy_total_j / iters,
+                                     "energy_dynamic_j": m.energy_dynamic_j / iters,
                                      "idle_power_w": m.idle_power_w, "mean_power_w": m.mean_power_w,
                                      "power_samples": m.power_samples, "energy_source": m.source,
                                      "other_procs": m.other_procs,

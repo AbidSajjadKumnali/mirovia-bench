@@ -1,4 +1,4 @@
-# Paper 1 (IEEE CONECCT 2027), multi-coil track. See paper1_sc.yaml.
+# Paper 1 (IEEE IDCCSF 2027), multi-coil track. See paper1_sc.yaml.
 
 run_name: paper1_mc
 seed: 2026
@@ -7,6 +7,7 @@ energy_subset: 10
 idle_seconds: 30
 warmup_runs: 1
 warmup_steps: 5
+min_region_seconds: 5   # repeat short GPU runs inside one measurement window until it lasts this long
 save_recon_slices: 4
 
 tracks:

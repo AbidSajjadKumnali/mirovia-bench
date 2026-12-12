@@ -8,6 +8,7 @@ energy_subset: 1
 idle_seconds: 10
 warmup_runs: 1
 warmup_steps: 3
+min_region_seconds: 2
 save_recon_slices: 2
 
 tracks:

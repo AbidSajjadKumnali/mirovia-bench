@@ -1,5 +1,6 @@
 # PyTorch is installed separately by scripts/setup_dgx.sh (CUDA-specific wheel).
 fastmri>=0.3.0
+requests>=2.25        # imported by fastmri.data but not declared by fastmri 0.3.0
 nvidia-ml-py>=12.535
 h5py>=3.8
 numpy>=1.24

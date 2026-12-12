@@ -15,9 +15,11 @@ without the per-step PNG saving (which would distort timing and energy):
 
 Choices of ours, documented in the paper's methods section:
 
-1. Scaling. Images are scaled so the zero-filled image has maximum magnitude
-   ``norm_target`` (default 1.0), computed from the *undersampled* data only.
-   Phase is untouched.
+1. Scaling. The authors' training images have their 99th-percentile magnitude
+   at exactly 1 (checked on their sample slices with scripts/check_dds_sample.py).
+   We scale so the *zero-filled* image's 99th-percentile magnitude is
+   ``norm_target`` (default 1.0): computed from undersampled data only, phase
+   untouched.
 2. Coil maps (multi-coil). ESPIRiT (sigpy) on the undersampled k-space centre.
 3. Output (multi-coil). The DDS image is mapped back to coil k-space, the
    measured lines are put back, and the root-sum-of-squares image is returned,
@@ -63,6 +65,13 @@ def _import_dds():
         mri=importlib.import_module("physics.mri"),
         utils=importlib.import_module("utils"),
     )
+
+
+def zf_scale(zf, norm_target: float = 1.0) -> float:
+    """Scale that puts the 99th percentile of |zero-filled image| at norm_target."""
+    import torch
+
+    return float(torch.quantile(torch.abs(zf).flatten().float(), 0.99)) / norm_target
 
 
 def compute_alpha(betas, t):
@@ -152,7 +161,7 @@ class DDSSingleCoil(_DDSBase):
         x = torch.from_numpy(img.astype(np.complex64)).view(1, 1, 320, 320).to(self.device)
         mask, _ = self._mask(sd.ref.fname, accel, cf)
         y = u.fft2_m(x) * mask
-        scale = float(torch.abs(u.ifft2_m(y)).max()) / self.norm_target  # from undersampled data
+        scale = zf_scale(u.ifft2_m(y), self.norm_target)                 # from undersampled data
         return {"y": y / scale, "mask": mask, "scale": scale}
 
     def _data_consistency(self, x0c, prep):
@@ -181,7 +190,7 @@ class DDSMultiCoil(_DDSBase):
                                    show_pbar=False).run()
         sens = torch.from_numpy(np.asarray(sens, dtype=np.complex64)).view(1, n_coils, 320, 320).to(self.device)
         A = mri.MulticoilMRI(320, mask, sens)
-        scale = float(torch.abs(A.AT(y)).max()) / self.norm_target       # from undersampled data
+        scale = zf_scale(A.AT(y), self.norm_target)                      # from undersampled data
         y = y / scale
         return {"y": y, "mask": mask, "sens": sens, "A": A, "ATy": A.AT(y), "scale": scale}
 

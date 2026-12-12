@@ -7,8 +7,8 @@ maps). For each slice it simulates R=4 / R=8 undersampling with our masks and
 reconstructs with our DDS code under several image scalings:
 
 * "theirs":   the data exactly as the authors store it (scale 1),
-* "zf=1.0":   zero-filled image scaled to max |x| = 1.0 (our default),
-* "zf=<m>":   zero-filled image scaled to the median max |x| of their slices.
+* "zf p99":   zero-filled image scaled so its 99th-percentile |x| = 1 (our method),
+* "zf max":   zero-filled image scaled so its max |x| = the median max of their slices.
 
 It prints how their slices are normalised (max and percentiles of |x|) and the
 PSNR/SSIM of each choice. The scaling with the best PSNR, and close to
@@ -65,9 +65,10 @@ def main():
             mask, _ = meth._mask(f, accel, cf)
             A = mri.MulticoilMRI(320, mask, mps)
             y0 = A.A(x)
-            zf_max = float(torch.abs(A.AT(y0)).max())
+            zf = A.AT(y0)
+            zf_max = float(torch.abs(zf).max())
             gt = torch.abs(x).squeeze().cpu().numpy()
-            for label, scale in (("theirs", 1.0), ("zf=1.0", zf_max / 1.0), (f"zf={med_max:.2f}", zf_max / med_max)):
+            for label, scale in (("theirs", 1.0), ("zf p99", M.zf_scale(zf, 1.0)), ("zf max", zf_max / med_max)):
                 y = y0 / scale
                 prep = {"y": y, "mask": mask, "sens": mps, "A": A, "ATy": A.AT(y), "scale": scale}
                 t0 = time.time()

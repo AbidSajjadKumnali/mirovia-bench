@@ -194,6 +194,7 @@ class DDSMultiCoil(_DDSBase):
         import torch
 
         u, m = self.m.utils, prep["mask"]
+        self._sense_image = xc.detach()                                   # kept for checks
         k = u.fft2_m(prep["sens"] * xc)                                  # predicted coil k-space
         k = m * prep["y"] + (1 - m) * k                                   # keep measured lines
         rss = torch.sqrt((torch.abs(u.ifft2_m(k)) ** 2).sum(1))

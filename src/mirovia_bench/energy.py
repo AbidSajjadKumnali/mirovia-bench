@@ -96,18 +96,18 @@ class _PowerSampler(threading.Thread):
         self.backend = backend
         self.period_s = period_s
         self.samples: list[tuple[float, float]] = []  # (time, watts)
-        self._stop = threading.Event()
+        self._stop_event = threading.Event()
 
     def run(self):
-        while not self._stop.is_set():
+        while not self._stop_event.is_set():
             try:
                 self.samples.append((time.perf_counter(), self.backend.power_mw() / 1000.0))
             except Exception:  # noqa: BLE001 - sampling must never crash a run
                 pass
-            self._stop.wait(self.period_s)
+            self._stop_event.wait(self.period_s)
 
     def stop(self):
-        self._stop.set()
+        self._stop_event.set()
         self.join(timeout=2.0)
 
 

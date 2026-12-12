@@ -19,6 +19,8 @@ REGISTRY = {
     "varnet_mc": ("mirovia_bench.methods.fastmri_nets", "VarNetMultiCoil", {}),
     "scoremri_sc": ("mirovia_bench.methods.score_mri", "ScoreMRISingleCoil", {}),
     "scoremri_mc": ("mirovia_bench.methods.score_mri", "ScoreMRIMultiCoilHybrid", {}),
+    "dds_sc": ("mirovia_bench.methods.dds", "DDSSingleCoil", {}),
+    "dds_mc": ("mirovia_bench.methods.dds", "DDSMultiCoil", {}),
 }
 
 

@@ -1,5 +1,5 @@
-# Friday dry run: same code path, tiny grid. Should finish in minutes and
-# tells you seconds-per-step on your GPUs, to confirm the Saturday budget.
+# Dry run: same code path, tiny grid. Should finish in minutes and tells you
+# seconds per network pass on your GPUs, to confirm the full run's budget.
 
 run_name: smoke
 seed: 2026
@@ -8,7 +8,7 @@ energy_subset: 1
 idle_seconds: 10
 warmup_runs: 1
 warmup_steps: 3
-save_recon_slices: 1
+save_recon_slices: 2
 
 tracks:
   singlecoil:
@@ -17,11 +17,11 @@ tracks:
     methods:
       zero_filled_sc: {max_slices: 2}
       unet_sc: {precisions: [fp32, fp16], max_slices: 2}
-      scoremri_sc: {steps: [10, 25], precisions: [fp32, fp16], max_slices: 2}
+      dds_sc: {steps: [20, 50], precisions: [fp32, fp16], max_slices: 2}
   multicoil:
     slice_list: data/slices_multicoil.json
     accelerations: [[4, 0.08]]
     methods:
       zero_filled_mc: {max_slices: 2}
       varnet_mc: {precisions: [fp32, fp16], max_slices: 2}
-      scoremri_mc: {steps: [5], precisions: [fp32], max_slices: 1}
+      dds_mc: {steps: [20, 50], precisions: [fp32], max_slices: 2}

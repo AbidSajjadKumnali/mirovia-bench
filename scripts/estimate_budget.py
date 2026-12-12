@@ -33,7 +33,7 @@ def main():
             per_nfe[(method, precision)] = float((g["seconds"] / g["nfe"]).median())
         per_run[(method, precision)] = float(df[(df.method == method) & (df.precision == precision)]["seconds"].median())
 
-    nfe_per_step = {"scoremri_sc": 4, "scoremri_mc": 60}
+    nfe_per_step = {"scoremri_sc": 4, "scoremri_mc": 60, "dds_sc": 1, "dds_mc": 1}
     totals = defaultdict(float)
     missing = set()
     for job in build_jobs(load_config(args.config)):

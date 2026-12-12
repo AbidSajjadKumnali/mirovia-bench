@@ -23,26 +23,44 @@ fi
 python -m pip install -r requirements.txt
 python -m pip install -e .
 
-echo "== 2. Score-MRI official code (Apache-2.0) -> third_party/score-MRI"
+echo "== 2. DDS official code (Chung, Lee & Ye, ICLR 2024) -> third_party/DDS"
 mkdir -p third_party
-if [ ! -d third_party/score-MRI ]; then
-  git clone https://github.com/HJ-harry/score-MRI.git third_party/score-MRI
+if [ ! -d third_party/DDS ]; then
+  git clone https://github.com/HJ-harry/DDS.git third_party/DDS
 fi
-( cd third_party/score-MRI && git rev-parse HEAD > ../score-MRI.commit )
+( cd third_party/DDS && git rev-parse HEAD > ../DDS.commit )
 
-echo "== 3. Model weights -> weights/ and third_party/score-MRI/weights/"
-mkdir -p weights third_party/score-MRI/weights
-get() {  # url, destination
-  if [ -s "$2" ]; then echo "   have $2"; else curl -L --fail -C - "$1" -o "$2"; fi
+echo "== 3. Model weights"
+mkdir -p weights third_party/DDS/exp/vp
+get() {  # url, destination: download once, and refuse a web page saved as a model
+  if [ -s "$2" ] && [ "$(head -c 1 "$2")" != "<" ]; then echo "   have $2"; return; fi
+  rm -f "$2"
+  curl -L --fail -A "Mozilla/5.0" "$1" -o "$2"
+  if [ "$(head -c 1 "$2")" = "<" ]; then
+    echo "ERROR: $2 is a web page, not a model (link dead?): $(grep -o '<title>[^<]*' "$2" | head -1)"
+    mv "$2" "$2.html"; exit 1
+  fi
 }
 get https://dl.fbaipublicfiles.com/fastMRI/trained_models/unet/knee_sc_leaderboard_state_dict.pt weights/knee_sc_leaderboard_state_dict.pt
 get https://dl.fbaipublicfiles.com/fastMRI/trained_models/varnet/knee_leaderboard_state_dict.pt  weights/knee_leaderboard_state_dict.pt
-# Link from the authors' install.sh, with dl=1 so Dropbox serves the file itself.
-get "https://www.dropbox.com/s/27gtxkmh2dlkho9/checkpoint_95.pth?dl=1" third_party/score-MRI/weights/checkpoint_95.pth
+# Link from the DDS README (models moved to new Dropbox links in 2024).
+get "https://www.dropbox.com/scl/fi/1884de5g904fch2bah4bl/fastmri_knee_320_complex_1m.pt?rlkey=qukkxajxp6broc1fn613cdvp2&dl=1" third_party/DDS/exp/vp/fastmri_knee_320_complex_1m.pt
+# The authors' sample slice: only used to check the image scaling the model expects.
+if [ ! -d third_party/DDS/indist_samples/MRI ]; then
+  mkdir -p third_party/DDS/indist_samples
+  ( curl -L --fail -A "Mozilla/5.0" "https://www.dropbox.com/scl/fo/rlxuhs5maial9cnwc533d/h?rlkey=9zovjgghncnt8ej4acdsb1a5d&dl=1" \
+      -o third_party/DDS/indist_samples/data.zip \
+    && python -c "import zipfile; zipfile.ZipFile('third_party/DDS/indist_samples/data.zip').extractall('third_party/DDS/indist_samples')" ) \
+    || echo "   (sample data not available; not needed for the benchmark)"
+fi
 
 echo "== 4. Checks"
 python - <<'PY'
-import torch, pynvml
+import glob
+import numpy as np
+import pynvml
+import torch
+
 print("torch", torch.__version__, "CUDA", torch.version.cuda, "GPUs", torch.cuda.device_count())
 pynvml.nvmlInit()
 for i in range(pynvml.nvmlDeviceGetCount()):
@@ -51,25 +69,27 @@ for i in range(pynvml.nvmlDeviceGetCount()):
         pynvml.nvmlDeviceGetTotalEnergyConsumption(h); counter = "energy counter OK"
     except pynvml.NVMLError as e:
         counter = f"no energy counter ({e}); power integration will be used"
-    try:
-        disp = "DISPLAY" if pynvml.nvmlDeviceGetDisplayActive(h) else ""
-    except pynvml.NVMLError:
-        disp = ""
-    print(f"  GPU {i}: {pynvml.nvmlDeviceGetName(h)} {disp} - {counter}")
+    print(f"  GPU {i}: {pynvml.nvmlDeviceGetName(h)} - {counter}")
+
+for f in ["weights/knee_sc_leaderboard_state_dict.pt", "weights/knee_leaderboard_state_dict.pt",
+          "third_party/DDS/exp/vp/fastmri_knee_320_complex_1m.pt"]:
+    sd = torch.load(f, map_location="cpu")
+    print(f"  checkpoint OK: {f} ({len(sd)} tensors)")
+
+samples = sorted(glob.glob("third_party/DDS/indist_samples/**/slice/*.npy", recursive=True))
+if samples:
+    mags = [np.abs(np.load(s)) for s in samples]
+    print(f"  DDS sample slices: {len(samples)}, |x| max over slices: "
+          f"min {min(m.max() for m in mags):.3g}, median {np.median([m.max() for m in mags]):.3g}, "
+          f"max {max(m.max() for m in mags):.3g}  (the scale the model was trained on)")
 PY
-python -c "import torch; t=torch.load('third_party/score-MRI/weights/checkpoint_95.pth', map_location='cpu'); print('score-MRI checkpoint keys:', list(t)[:5])"
 
-echo "== 5. Compile Score-MRI's CUDA ops once (needs nvcc), so parallel workers don't race"
-command -v nvcc >/dev/null || { echo "nvcc not found: load the CUDA toolkit (e.g. 'module load cuda' or conda install -c nvidia cuda-nvcc) matching torch.version.cuda"; exit 1; }
-export TORCH_CUDA_ARCH_LIST=${TORCH_CUDA_ARCH_LIST:-7.0}   # V100 = compute capability 7.0
-( cd third_party/score-MRI && python -c "import models.ncsnpp; print('Score-MRI CUDA ops compiled')" )
-
-echo "== 6. Unit tests"
+echo "== 5. Unit tests"
 python -m pytest -q tests
 
 cat <<EOF
 
 Setup done. Every new terminal:
   source $ENV/bin/activate && cd $REPO
-  export SCORE_MRI_DIR=$REPO/third_party/score-MRI MIROVIA_WEIGHTS=$REPO/weights
+  export DDS_DIR=$REPO/third_party/DDS MIROVIA_WEIGHTS=$REPO/weights
 EOF

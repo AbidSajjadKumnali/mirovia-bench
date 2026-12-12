@@ -43,12 +43,15 @@ get() {  # url, destination: download once, and refuse a web page saved as a mod
 }
 get https://dl.fbaipublicfiles.com/fastMRI/trained_models/unet/knee_sc_leaderboard_state_dict.pt weights/knee_sc_leaderboard_state_dict.pt
 get https://dl.fbaipublicfiles.com/fastMRI/trained_models/varnet/knee_leaderboard_state_dict.pt  weights/knee_leaderboard_state_dict.pt
-# Link from the DDS README (models moved to new Dropbox links in 2024).
-get "https://www.dropbox.com/scl/fi/1884de5g904fch2bah4bl/fastmri_knee_320_complex_1m.pt?rlkey=qukkxajxp6broc1fn613cdvp2&dl=1" third_party/DDS/exp/vp/fastmri_knee_320_complex_1m.pt
+# From the authors' shared folder "ckpts_data_database" linked in the DDS README
+# (the older single-file links in the README now say "File Deleted").
+DDS_FOLDER=https://www.dropbox.com/scl/fo/mlkwofr24nmsnzixj5u4d
+DDS_KEY=rlkey=p4bj5ny58tngsjd1j46iyoqh6
+get "$DDS_FOLDER/AIfDTHJH5MpG4c6WUq5n-fA/fastmri_knee_320_complex_1m.pt?$DDS_KEY&dl=1" third_party/DDS/exp/vp/fastmri_knee_320_complex_1m.pt
 # The authors' sample slice: only used to check the image scaling the model expects.
 if [ ! -d third_party/DDS/indist_samples/MRI ]; then
   mkdir -p third_party/DDS/indist_samples
-  ( curl -L --fail -A "Mozilla/5.0" "https://www.dropbox.com/scl/fo/rlxuhs5maial9cnwc533d/h?rlkey=9zovjgghncnt8ej4acdsb1a5d&dl=1" \
+  ( curl -L --fail -A "Mozilla/5.0" "$DDS_FOLDER/AEc2nF4GEFHOX7QOW3aA0l0/data.zip?$DDS_KEY&dl=1" \
       -o third_party/DDS/indist_samples/data.zip \
     && python -c "import zipfile; zipfile.ZipFile('third_party/DDS/indist_samples/data.zip').extractall('third_party/DDS/indist_samples')" ) \
     || echo "   (sample data not available; not needed for the benchmark)"

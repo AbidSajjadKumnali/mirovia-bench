@@ -1,8 +1,9 @@
 """Turn the workers' CSV files into the paper's tables and figures.
 
-    python -m mirovia_bench.analyze results/paper1
+    python -m mirovia_bench.analyze results/paper1_sc results/paper1_mc --out results/paper1
 
-Writes into the same folder:
+Reads worker*.csv from every folder given and writes into --out (default: the
+only folder given):
 * ``summary.csv``   one row per (track, method, R, steps, precision): medians and
   subject-level bootstrap 95% CIs of PSNR/SSIM, median energy and time per slice.
 * ``energy_fit.csv``  slope of log(energy) vs log(NFE) per diffusion method.
@@ -25,10 +26,10 @@ import pandas as pd
 GROUP = ["track", "method", "accel", "steps", "precision"]
 
 
-def load(results_dir: Path) -> pd.DataFrame:
-    files = sorted(results_dir.glob("worker*.csv"))
+def load(*results_dirs: Path) -> pd.DataFrame:
+    files = [f for d in results_dirs for f in sorted(Path(d).glob("worker*.csv"))]
     if not files:
-        raise SystemExit(f"no worker*.csv in {results_dir}")
+        raise SystemExit(f"no worker*.csv in {', '.join(map(str, results_dirs))}")
     return pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
 
 
@@ -168,11 +169,17 @@ def report(df: pd.DataFrame, summary: pd.DataFrame, fit: pd.DataFrame, out: Path
 
 
 def main(argv=None):
-    argv = argv or sys.argv[1:]
-    if len(argv) != 1:
-        sys.exit("usage: python -m mirovia_bench.analyze <results_dir>")
-    out = Path(argv[0])
-    df = load(out)
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Tables and figures from benchmark CSVs")
+    ap.add_argument("results_dirs", nargs="+", type=Path)
+    ap.add_argument("--out", type=Path, default=None)
+    args = ap.parse_args(argv)
+    if args.out is None and len(args.results_dirs) > 1:
+        sys.exit("several result folders: say where to write with --out")
+    out = args.out or args.results_dirs[0]
+    out.mkdir(parents=True, exist_ok=True)
+    df = load(*args.results_dirs)
     summary = summarise(df)
     summary.to_csv(out / "summary.csv", index=False)
     fit = energy_fit(summary)

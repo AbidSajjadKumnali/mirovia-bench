@@ -1,0 +1,19 @@
+# Dry run of the multi-coil track. See smoke_sc.yaml.
+
+run_name: smoke_mc
+seed: 2026
+repeats: 2
+energy_subset: 1
+idle_seconds: 10
+warmup_runs: 1
+warmup_steps: 3
+save_recon_slices: 2
+
+tracks:
+  multicoil:
+    slice_list: data/slices_multicoil.json
+    accelerations: [[4, 0.08]]
+    methods:
+      zero_filled_mc: {max_slices: 2}
+      varnet_mc: {precisions: [fp32, fp16], max_slices: 2}
+      dds_mc: {steps: [20, 50], precisions: [fp32, fp16], max_slices: 2}

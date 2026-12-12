@@ -3,7 +3,9 @@
     python scripts/prepare_slices.py \
         --singlecoil /raid/abid-dataset/fastmri/singlecoil_val \
         --multicoil  /raid/abid-dataset/fastmri/multicoil_val \
-        --volumes 10 --slices-per-volume 8
+        --volumes 10 --slices-per-volume 4
+
+Either track can be given alone (e.g. single-coil while multi-coil downloads).
 
 For every chosen slice it rebuilds the image from k-space and compares it with
 the stored fastMRI target. If they differ, the k-space convention or crop is
@@ -19,16 +21,20 @@ from mirovia_bench import data as D
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--singlecoil", required=True)
-    ap.add_argument("--multicoil", required=True)
+    ap.add_argument("--singlecoil")
+    ap.add_argument("--multicoil")
     ap.add_argument("--volumes", type=int, default=10)
-    ap.add_argument("--slices-per-volume", type=int, default=8)
+    ap.add_argument("--slices-per-volume", type=int, default=4)
     ap.add_argument("--seed", type=int, default=2026)
     ap.add_argument("--out-dir", default="data")
     args = ap.parse_args()
 
+    if not (args.singlecoil or args.multicoil):
+        ap.error("give --singlecoil and/or --multicoil")
     Path(args.out_dir).mkdir(exist_ok=True)
     for track, folder in (("singlecoil", args.singlecoil), ("multicoil", args.multicoil)):
+        if not folder:
+            continue
         refs = D.select_slices(folder, track, args.volumes, args.slices_per_volume, args.seed)
         worst = 0.0
         for ref in refs:

@@ -1,0 +1,29 @@
+# Paper 1 (IEEE CONECCT 2027), single-coil track.
+# Every number here is a choice that goes in the paper's methods section.
+# Diffusion method: DDS (Chung, Lee & Ye, ICLR 2024) with the authors' fastMRI
+# knee model. Score-MRI was planned but its weights were withdrawn by the
+# authors (Dropbox "File Deleted", checked 12 Dec 2026).
+
+run_name: paper1_sc
+seed: 2026
+repeats: 3              # repeats per run for the energy subset (spread of joules)
+energy_subset: 10       # first N slices get `repeats` repeats; the rest get 1
+idle_seconds: 30        # idle power measured once per GPU worker, after the first model loads
+warmup_runs: 1          # un-timed runs per (method, precision, R) before measuring
+warmup_steps: 5         # diffusion steps used for warm-up runs
+save_recon_slices: 4    # keep reconstructions of the first N slices for figures
+
+tracks:
+  singlecoil:
+    # fastMRI knee single-coil validation, target reconstruction_esc;
+    # 10 volumes x 4 central slices (scripts/prepare_slices.py, seed 2026)
+    slice_list: data/slices_singlecoil.json
+    accelerations: [[4, 0.08], [8, 0.04]]   # fastMRI standard (R, centre fraction)
+    methods:
+      zero_filled_sc: {}
+      unet_sc:
+        precisions: [fp32, fp16]
+      dds_sc:
+        # FP32 at every step count; FP16 at two to measure the precision saving.
+        grid: [[10, fp32], [20, fp32], [50, fp32], [100, fp32], [200, fp32], [500, fp32], [1000, fp32],
+               [50, fp16], [1000, fp16]]

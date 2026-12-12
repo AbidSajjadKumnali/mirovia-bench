@@ -1,0 +1,25 @@
+# Paper 1 (IEEE CONECCT 2027), multi-coil track. See paper1_sc.yaml.
+
+run_name: paper1_mc
+seed: 2026
+repeats: 3
+energy_subset: 10
+idle_seconds: 30
+warmup_runs: 1
+warmup_steps: 5
+save_recon_slices: 4
+
+tracks:
+  multicoil:
+    # fastMRI knee multi-coil validation (15 coils), target reconstruction_rss;
+    # 10 volumes x 4 central slices (scripts/prepare_slices.py, seed 2026)
+    slice_list: data/slices_multicoil.json
+    accelerations: [[4, 0.08], [8, 0.04]]
+    methods:
+      zero_filled_mc: {}
+      varnet_mc:
+        precisions: [fp32, fp16]
+      dds_mc:
+        # The authors' setting is 50 steps.
+        grid: [[10, fp32], [20, fp32], [50, fp32], [100, fp32], [200, fp32], [500, fp32], [1000, fp32],
+               [50, fp16]]

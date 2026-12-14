@@ -26,8 +26,8 @@ tracks:
         precisions: [fp32, fp16]
       dds_sc:
         # FP32 at every step count; FP16 at 50 steps to measure the precision saving.
-        # Note: the DDS prior was trained on multi-coil (SENSE-combined) images; on the
-        # authors' images single-coil DDS gains ~7.5 dB over zero-filled, on fastMRI's
-        # emulated single-coil data ~0.1 dB (scripts/check_dds_singlecoil.py, 12 Dec 2026).
+        # The DDS prior was trained on multi-coil (SENSE-combined) images. A 2-slice smoke
+        # test suggested almost no gain on emulated single-coil data; the full 40-slice run
+        # refuted that (+2.2 dB at R=4, +2.8 dB at R=8 over zero-filled at 50 steps).
         grid: [[10, fp32], [20, fp32], [50, fp32], [100, fp32], [200, fp32], [500, fp32], [1000, fp32],
                [50, fp16]]

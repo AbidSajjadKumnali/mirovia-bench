@@ -178,10 +178,13 @@ def run_worker(cfg: dict, worker: int, num_workers: int, out_dir: Path,
                         precision=job.precision, fname=job.ref.fname, slice_idx=job.ref.slice_idx,
                         gpu_nvml_index=nvml_index, gpu_name=gpu_name, worker=worker)
             try:
-                if job.method not in loaded:
-                    opts = cfg["tracks"][job.track]["methods"][job.method].get("options", {})
-                    loaded[job.method] = methods.build(job.method, opts).load(device)
-                method = loaded[job.method]
+                mcfg = cfg["tracks"][job.track]["methods"][job.method]
+                # "base" lets one config run a registered method under another name (e.g. a seed
+                # variant); variants of the same base share one loaded model.
+                base_name = mcfg.get("base", job.method)
+                if base_name not in loaded:
+                    loaded[base_name] = methods.build(base_name, mcfg.get("options", {})).load(device)
+                method = loaded[base_name]
                 this_meter = meter if (method.uses_gpu and meter is not None) else _NullMeter()
                 if method.uses_gpu and meter is not None and not idle_measured:
                     meter.measure_idle(cfg["idle_seconds"])
@@ -200,7 +203,7 @@ def run_worker(cfg: dict, worker: int, num_workers: int, out_dir: Path,
                     warmed.add(warm_key)
 
                 for rep in reps_todo:
-                    seed = cfg["seed"] + 1000 * rep + job.slice_pos
+                    seed = cfg["seed"] + 100000 * int(mcfg.get("seed_offset", 0)) + 1000 * rep + job.slice_pos
                     # Short GPU runs are repeated inside one measured window until it lasts
                     # min_region_seconds (Yang et al., SC'24: NVML power is updated every
                     # 20 ms with a 10 ms window on Volta); time and energy are per run.

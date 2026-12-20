@@ -116,3 +116,47 @@ def test_bootstrap_ci_contains_mean():
     v = np.array([30.0, 31.0, 32.0, 33.0, 34.0])
     lo, hi = analyze.bootstrap_ci(v)
     assert lo < v.mean() < hi
+
+
+def test_short_gpu_runs_are_repeated_inside_one_window(tmp_path, monkeypatch):
+    cfg, loader, meter_factory = _setup(tmp_path, monkeypatch)
+    cfg["min_region_seconds"] = 0.05
+    cfg["tracks"]["singlecoil"]["methods"] = {"fake": {"steps": [5], "max_slices": 1}}
+    cfg["repeats"] = 1
+    out = tmp_path / "rep"
+    run_worker(cfg, 0, 1, out, meter_factory=meter_factory, slice_loader=loader)
+    rows = [r for r in csv.DictReader((out / "worker0.csv").open()) if r["status"] == "ok"]
+    assert len(rows) == 1
+    r = rows[0]
+    assert int(r["region_iters"]) > 1                          # the fake run is far shorter than 50 ms
+    assert float(r["seconds"]) * int(r["region_iters"]) >= 0.05 * 0.9
+    assert float(r["energy_total_j"]) > 0
+
+
+def test_old_csv_layout_is_set_aside(tmp_path, monkeypatch):
+    cfg, loader, meter_factory = _setup(tmp_path, monkeypatch)
+    out = tmp_path / "old"
+    out.mkdir()
+    (out / "worker0.csv").write_text("job_key,status,rep\nx,ok,0\n")
+    run_worker(cfg, 0, 1, out, meter_factory=meter_factory, slice_loader=loader)
+    assert list(out.glob("worker0.old-*.csv.bak"))
+    assert open(out / "worker0.csv").readline().startswith("job_key,status,error")
+
+
+def test_seed_variants_share_a_model_and_differ_in_seed(tmp_path, monkeypatch):
+    cfg, loader, meter_factory = _setup(tmp_path, monkeypatch)
+    cfg["save_recon_slices"] = 10
+    cfg["tracks"]["singlecoil"]["methods"] = {
+        "fake": {"grid": [[50, "fp16"]]},
+        "fake_seed1": {"base": "fake", "seed_offset": 1, "grid": [[50, "fp16"]]},
+    }
+    run_worker(cfg, 0, 1, tmp_path / "out", meter_factory=meter_factory, device="cpu", slice_loader=loader)
+    rows = list(csv.DictReader(open(tmp_path / "out" / "worker0.csv")))
+    assert all(r["status"] == "ok" for r in rows)
+    by = {}
+    for r in rows:
+        if r["rep"] == "0":
+            by.setdefault((r["fname"], r["slice_idx"]), {})[r["method"]] = int(r["seed"])
+    assert by and all(v["fake_seed1"] - v["fake"] == 100000 for v in by.values())
+    saved = list((tmp_path / "out" / "recon").glob("*.npy"))
+    assert len([f for f in saved if "fake_seed1" in f.name]) == 6   # every slice saved for the variant

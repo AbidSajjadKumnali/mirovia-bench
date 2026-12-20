@@ -8,9 +8,12 @@
 # Other normal users cannot stop this run anyway (Linux allows that only to the owner and root);
 # this script makes sure you hear about it at once if anything goes wrong.
 #   bash scripts/guard_gpus.sh <ntfy-topic> [log-file]        (inside tmux, next to the run)
+#   START_PAT=... END_PAT=... bash scripts/guard_gpus.sh ...   for runs with other log lines
 set -uo pipefail
 TOPIC=${1:?usage: guard_gpus.sh <ntfy-topic> [log-file]}
 LOG=${2:-run_mc.log}
+START_PAT=${START_PAT:-starting the multi-coil run on GPUs}   # log line that marks the start (and names the GPUs)
+END_PAT=${END_PAT:-multi-coil run finished}
 cd "$(dirname "$0")/.."
 # shellcheck disable=SC1091
 source "${MIROVIA_ENV:-/raid/abid-dataset/envs/mirovia}/bin/activate"
@@ -18,7 +21,7 @@ ME=$(id -un)
 log() { echo "$(date +%H:%M:%S) $*"; }
 note() { curl -s -H "Title: $1" -d "$2" "ntfy.sh/$TOPIC" >/dev/null || true; }
 urgent() { curl -s -H "Title: $1" -H "Priority: urgent" -H "Tags: rotating_light" -d "$2" "ntfy.sh/$TOPIC" >/dev/null || true; }
-finished() { grep -q "multi-coil run finished" "$LOG" 2>/dev/null; }
+finished() { grep -q "$END_PAT" "$LOG" 2>/dev/null; }
 
 gpu_procs() {  # lines "gpu pid user" for every compute process on the given GPUs
   python - "$1" <<'PY'
@@ -33,8 +36,8 @@ for g in sys.argv[1].split(","):
 PY
 }
 
-log "guard: waiting for the multi-coil run to start (watching $LOG)"
-until grep -q "starting the multi-coil run on GPUs" "$LOG" 2>/dev/null; do sleep 60; done
+log "guard: waiting for the run to start (watching $LOG for: $START_PAT)"
+until grep -q "$START_PAT" "$LOG" 2>/dev/null; do sleep 60; done
 GPUS=$(grep -o "on GPUs [0-9,]*" "$LOG" | tail -1 | awk '{print $3}')
 MSG="MIROVIA research benchmark (Abid Sajjad Kumnali, M.Tech) is measuring GPU energy on GPU(s) $GPUS for the next few hours. Another job on these GPUs spoils the measurement - please use a different GPU, or contact Abid. Thank you."
 echo "$MSG" | wall 2>/dev/null || true

@@ -37,18 +37,38 @@ def main() -> None:
     ap.add_argument("--device", default="cuda")
     args = ap.parse_args()
 
+    import tempfile
+
+    import h5py
+
     refs = load_slice_list(args.slices)
-    root = Path(refs[0].path).parent
+    data_dir = Path(refs[0].path).parent
     ours = defaultdict(set)
     for r in refs:
         ours[r.fname].add(r.slice_idx)
     names = sorted(ours)[: args.volumes]
 
+    # report unreadable files in the folder (SliceDataset would stop on them)
+    bad = []
+    for f in sorted(data_dir.glob("*.h5")):
+        try:
+            with h5py.File(f, "r") as hf:
+                hf["kspace"].shape
+        except Exception as exc:  # noqa: BLE001
+            bad.append(f"{f.name}: {type(exc).__name__}")
+    print(f"# unreadable files in {data_dir}: {len(bad)}")
+    for b_ in bad:
+        print(f"# {b_}")
+
+    # point SliceDataset at our volumes only
+    root = Path(tempfile.mkdtemp(prefix="unet_check_"))
+    for n in names:
+        (root / n).symlink_to(data_dir / n)
+
     model = Unet(in_chans=1, out_chans=1, chans=256, num_pool_layers=4, drop_prob=0.0)
     model.load_state_dict(torch.load(WEIGHTS_DIR / UNET_SC_WEIGHTS, map_location="cpu"))
     model = model.eval().to(args.device)
 
-    import h5py
     gts = {}                              # true references (the transform's target is normalised and clipped)
     for name in names:
         with h5py.File(root / name, "r") as hf:
